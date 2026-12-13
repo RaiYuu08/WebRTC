@@ -1,8 +1,27 @@
 include("lib/http.bzg");
 
 var server = http(443);
-var peer1 = -1;
-var peer2 = -1;
+var participants = [];
+var MAX_PARTICIPANTS = 5;
+
+function broadcast(message, excludeId) {
+    if (excludeId == undefined) {
+        excludeId = -1;
+    }
+    for (var i = 0; i < participants.length; i++) {
+        if (participants[i] != excludeId) {
+            server.send(participants[i], message);
+        }
+    }
+}
+
+function sendParticipantList(toId) {
+    var list = [];
+    for (var i = 0; i < participants.length; i++) {
+        list.push(participants[i]);
+    }
+    server.send(toId, JSON.stringify({ type: "participants", list: list }));
+}
 
 server.get = function (path, request) {
     if (path == "/") {
@@ -16,41 +35,61 @@ server.get = function (path, request) {
 server.onConnect = function (clientId, path) {
     if (path != "/signal") {
         server.send(clientId, "invalid-path");
-    } else if (peer1 == -1) {
-        peer1 = clientId;
-        if (peer2 == -1) {
-            server.send(peer1, "waiting");
-        } else {
-            server.send(peer1, "ready");
-            server.send(peer2, "offer");
-        }
-    } else if (peer2 == -1) {
-        peer2 = clientId;
-        server.send(peer2, "ready");
-        server.send(peer1, "offer");
-    } else {
+        return;
+    }
+    
+    if (participants.length >= MAX_PARTICIPANTS) {
         server.send(clientId, "full");
+        return;
+    }
+    
+    participants.push(clientId);
+    sendParticipantList(clientId);
+    
+    var joinMsg = JSON.stringify({ type: "join", id: clientId });
+    broadcast(joinMsg, clientId);
+    
+    if (participants.length == 1) {
+        server.send(clientId, "waiting");
     }
 };
 
 server.onData = function (message, clientId) {
-    if (clientId == peer1 && peer2 != -1) {
-        server.send(peer2, message);
-    } else if (clientId == peer2 && peer1 != -1) {
-        server.send(peer1, message);
+    try {
+        var data = JSON.parse(message);
+        
+        if (data.type == "offer" || data.type == "answer" || data.type == "candidate") {
+            if (data.to != undefined) {
+                server.send(data.to, message);
+            } else {
+                broadcast(message, clientId);
+            }
+        } else if (data.type == "get-participants") {
+            sendParticipantList(clientId);
+        }
+    } catch (e) {
+        if (message == "get-participants") {
+            sendParticipantList(clientId);
+        }
     }
 };
 
 server.onDisconnect = function (clientId) {
-    if (clientId == peer1) {
-        peer1 = -1;
-        if (peer2 != -1) {
-            server.send(peer2, "peer-left");
+    var index = -1;
+    for (var i = 0; i < participants.length; i++) {
+        if (participants[i] == clientId) {
+            index = i;
+            break;
         }
-    } else if (clientId == peer2) {
-        peer2 = -1;
-        if (peer1 != -1) {
-            server.send(peer1, "peer-left");
+    }
+    
+    if (index != -1) {
+        participants.splice(index, 1);
+        var leaveMsg = JSON.stringify({ type: "leave", id: clientId });
+        broadcast(leaveMsg);
+        
+        if (participants.length == 1) {
+            server.send(participants[0], "waiting");
         }
     }
 };
@@ -58,6 +97,6 @@ server.onDisconnect = function (clientId) {
 if (server.enableTLS("cert/cert.pem", "cert/key.pem") == -1) {
     print("TLS setup failed; the WebRTC server was not started.");
 } else {
-    print("WebRTC example listening on https://localhost");
+    print("WebRTC Multi-Participant server listening on https://localhost (max " + MAX_PARTICIPANTS + " participants)");
     server.run();
 }

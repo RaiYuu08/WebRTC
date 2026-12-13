@@ -1,0 +1,35 @@
+# SSL/TLS Certificates and Keys
+cert/*.pem
+cert/*.key
+cert/*.crt
+cert/*.cer
+cert/*.der
+cert/*.pfx
+cert/*.p12
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
