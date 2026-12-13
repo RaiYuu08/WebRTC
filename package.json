@@ -1,13 +1,17 @@
 {
- "name": "webRTC",
- "version": "1.0.0",
- "description": "webRTC Basics",
- "main": "app.bzg",
- "scripts": {
- "start": "bonezegei app.bzg"
- },
- "dependencies": {
- "http": "^1.0.0",
- },
- "license": "MIT"
+  "name": "bsl-webrtc",
+  "version": "1.0.0",
+  "description": "Five-person WebRTC activity call",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "share": "node --env-file-if-exists=.env share.js"
+  },
+  "engines": {
+    "node": ">=22.9.0"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "license": "MIT"
 }
